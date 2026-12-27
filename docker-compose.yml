@@ -1,0 +1,43 @@
+# Local stack: Postgres (stand-in for Supabase) + FastAPI/scheduler + Next.js dashboard.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: reports
+      POSTGRES_PASSWORD: reports
+      POSTGRES_DB: reports
+    volumes: [pgdata:/var/lib/postgresql/data]
+    # Host access for psql/GUI tools only (the API reaches it on the internal network). Localhost-only.
+    ports: ["127.0.0.1:${DB_PORT:-5432}:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U reports"]
+      interval: 3s
+      retries: 20
+
+  api:
+    build: ./backend
+    env_file: [.env]
+    environment:
+      DATABASE_URL: postgresql://reports:reports@db:5432/reports
+      OUTBOX_DIR: /app/outbox
+    volumes: [./outbox:/app/outbox]
+    ports: ["${API_PORT:-8000}:8000"]
+    depends_on:
+      db: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/api/health')"]
+      interval: 10s
+      retries: 10
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ./web
+      args: { API_URL: "http://api:8000" }
+    ports: ["${WEB_PORT:-3000}:3000"]
+    depends_on:
+      api: { condition: service_healthy }
+    restart: unless-stopped
+
+volumes:
+  pgdata:

@@ -1,0 +1,33 @@
+# Render Blueprint: New → Blueprint → pick this repo. Creates the API (Docker).
+# The database is Neon (free Postgres): paste its connection string into DATABASE_URL when prompted.
+services:
+  - type: web
+    name: abr-api
+    runtime: docker
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    plan: free            # free sleeps after 15 min idle; "starter" keeps the scheduler always on
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        sync: false       # Neon connection string, e.g. postgresql://user:pass@ep-xxx.neon.tech/neondb?sslmode=require
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ENCRYPTION_KEY
+        generateValue: true
+      - key: APP_BASE_URL
+        sync: false       # your Vercel URL, e.g. https://your-app.vercel.app (used in password-reset links)
+      - key: CORS_ORIGINS
+        sync: false       # same Vercel URL
+      - key: SEED_DEMO_ON_START
+        value: "true"     # creates the demo agency + logins on first boot; set to false for a real customer install
+      - key: ENABLE_SCHEDULER
+        value: "true"
+      - key: OUTBOX_DIR
+        value: /tmp/outbox
+      - key: ANTHROPIC_API_KEY
+        sync: false       # optional: AI summaries + Ask your data
+      - key: RESEND_API_KEY
+        sync: false       # optional: real email delivery
+      - key: EMAIL_FROM
+        sync: false
